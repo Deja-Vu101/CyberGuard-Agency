@@ -1,0 +1,52 @@
+[
+  {
+    "simulated": true,
+    "subject": "Bank alert",
+    "body": "An urgent bank email asks me to verify my card via a link. My email is nova@example.invalid."
+  },
+  {
+    "simulated": true,
+    "subject": "Locked out",
+    "body": "I cannot sign in after several attempts. Account ID CGF12345."
+  },
+  {
+    "simulated": true,
+    "subject": "Unexpected attachment",
+    "body": "An unfamiliar sender sent an invoice attachment. Should I open it?"
+  },
+  {
+    "simulated": true,
+    "subject": "Shopping scam",
+    "body": "An online shop wants gift cards for a discounted laptop."
+  },
+  {
+    "simulated": true,
+    "subject": "Password reset",
+    "body": "I forgot my password. How do I request a password reset?"
+  },
+  {
+    "simulated": true,
+    "subject": "Expected notification",
+    "body": "My order confirmation matches the purchase in my store app."
+  },
+  {
+    "simulated": true,
+    "subject": "Help",
+    "body": "Something seems wrong."
+  },
+  {
+    "simulated": true,
+    "subject": "Bank email",
+    "body": "I entered my password on a page linked from a bank email."
+  },
+  {
+    "simulated": true,
+    "subject": "Invoice attachment",
+    "body": "I opened an attachment and enabled macros. Call +1-202-555-0143."
+  },
+  {
+    "simulated": true,
+    "subject": "Expected notification",
+    "body": "I received a sign-in notification immediately after my own login. The device matches."
+  }
+]

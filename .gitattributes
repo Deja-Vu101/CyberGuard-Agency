@@ -1,0 +1,5 @@
+# Preserve installation checksums, including mixed LF and CRLF templates.
+/*-employee/** -text
+/gtm-engineer/** -text
+/chief-of-staff/** -text
+/run_daily.bat text eol=crlf

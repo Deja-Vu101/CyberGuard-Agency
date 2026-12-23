@@ -1,0 +1,4 @@
+# Python 3.12. Direct dependencies for Google Sheets and the offline tests.
+google-auth==2.63.7
+gspread==6.2.1
+requests==2.34.2

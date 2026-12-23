@@ -1,0 +1,9 @@
+{
+  "bank": "Avoid links in the message. Check the bank app independently or call the number on your card. If you shared credentials, contact the bank immediately and change the password from a trusted device.",
+  "access": "Open the official app directly. Check the username and use the built-in account recovery option. Contact official support if access stays blocked.",
+  "attachment": "Leave unexpected files closed and verify the sender separately. If you already ran a file or enabled macros, disconnect the device from the network and contact trusted technical support immediately.",
+  "shopping": "Pause the purchase. Check the seller independently and avoid gift card payments. If you already paid, contact the payment provider promptly.",
+  "reset": "Start password recovery from the official sign-in page. Choose a unique password, enable multi-factor authentication and keep verification codes private.",
+  "notice": "The timing fits an expected event. Verify the details in the official app without following message links. Report unfamiliar activity through the app.",
+  "unknown": "Please describe what happened and whether you clicked anything. Omit personal details, passwords, codes and attachments."
+}
