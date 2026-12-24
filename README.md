@@ -1,29 +1,49 @@
 # CyberGuard Support Agency
 
-Riga Nordic University · Programming for Data Science
+Rostyslav Kozachkov · Riga Nordic University · Programming for Data Science
 
-This Customer Support Process Agency models how a support team handles simulated tickets from intake through review and reporting.
+CyberGuard is a customer support simulation for reports of online scams. It reads ten fictional tickets, checks them for personal information, assesses urgency and drafts replies using approved guidance. A reviewer checks each draft before it is saved locally. The system never sends replies to customers.
 
-## Local configuration
+**Example from a local run.** In ticket `CG-000004`, an online shop asked for gift cards in exchange for a discounted laptop. The Triage Specialist marked the ticket as high priority. The Knowledge Researcher selected the shopping article. The reviewer approved a draft advising the customer to pause the purchase, verify the seller independently and avoid paying with gift cards.
+
+## How a daily run works
+
+1. At 19:00, Windows Task Scheduler launches [run_daily.bat](run_daily.bat) on the configured PC. Python calls Qwen3:8B locally through Ollama.
+2. Six employees work on each ticket in sequence. The Performance Analyst summarizes the batch, then the Project Manager checks all seven employees’ work.
+3. Python saves the results and syncs verified activity to Google Sheets. A complete run produces **62 operations** (10 tickets × 6 tasks, plus 1 analysis and 1 manager review).
+4. Google Apps Script sends a separate daily email with the day's figures and a dashboard link. Adding rows to the sheet does not trigger an email.
+
+The same ten tickets are replayed each day. The dashboard counts operations across all synced runs, including repeated examples. The email counts only rows dated today in Riga.
+
+## Team and configuration
+
+I adapted eight employee templates from [ai-employees](https://github.com/markfulton/ai-employees) for customer support. Each employee ID links to its installed manifest. Each role links to the instructions used in the model prompt. Python coordinates the work in [workflow.py](workflow.py).
 
 Read [agency.json](agency.json) first. Paths are relative to the project root. The application checks each installed manifest ID and custom role heading. Python functions implement the responsibilities below. The original employee routines stay inactive.
 
-Use simulated tickets only. Inference stays local. Only an explicit Sheets sync exports activity records. Employees have no tools for sending messages or executing ticket instructions.
+Use simulated tickets only. Inference stays local. The daily launcher requests Sheets sync automatically. Manual local runs stay offline unless sync is requested. Employees have no tools for sending messages or executing ticket instructions.
 
-| Employee | Agency role |
-| --- | --- |
-| `chief-of-staff` | [Project Manager](roles/chief-of-staff.md) |
-| `customer-satisfaction-employee` | [Intake Coordinator](roles/customer-satisfaction-employee.md) |
-| `web-dev-employee` | [Privacy Reviewer](roles/web-dev-employee.md) |
-| `gtm-engineer` | [Triage Specialist](roles/gtm-engineer.md) |
-| `seo-employee` | [Knowledge Researcher](roles/seo-employee.md) |
-| `social-media-employee` | [Response Writer](roles/social-media-employee.md) |
-| `ad-manager-employee` | [Quality Reviewer](roles/ad-manager-employee.md) |
-| `sales-employee` | [Performance Analyst](roles/sales-employee.md) |
+| Role | Employee manifest | Task |
+| --- | --- | --- |
+| [Intake Coordinator](roles/customer-satisfaction-employee.md) | [`customer-satisfaction-employee`](customer-satisfaction-employee/.installed.json) | Assign a ticket ID. |
+| [Privacy Reviewer](roles/web-dev-employee.md) | [`web-dev-employee`](web-dev-employee/.installed.json) | Remove selected personal details. |
+| [Triage Specialist](roles/gtm-engineer.md) | [`gtm-engineer`](gtm-engineer/.installed.json) | Classify the topic, category and urgency. |
+| [Knowledge Researcher](roles/seo-employee.md) | [`seo-employee`](seo-employee/.installed.json) | Find relevant approved guidance. |
+| [Response Writer](roles/social-media-employee.md) | [`social-media-employee`](social-media-employee/.installed.json) | Draft a reply. |
+| [Quality Reviewer](roles/ad-manager-employee.md) | [`ad-manager-employee`](ad-manager-employee/.installed.json) | Check the draft against the guidance and privacy rules. |
+| [Performance Analyst](roles/sales-employee.md) | [`sales-employee`](sales-employee/.installed.json) | Interpret statistics and flag open cases. |
+| [Project Manager](roles/chief-of-staff.md) | [`chief-of-staff`](chief-of-staff/.installed.json) | Check seven roles and summarize the batch. |
 
 ## Run locally
 
-Use Python 3.12 from the project root. Activate the project environment for Sheets and the full test suite. Local processing alone uses the standard library.
+Open PowerShell in the project root. For a fresh installation on Windows, create the Python 3.12 environment and install dependencies once. See [RESTORE.md](RESTORE.md) for recovery instructions.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Run the tests and a local simulation. The last command requires Ollama and processes just one ticket. Each successful run replaces the previous local results, so save any batch you still need first.
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -40,26 +60,41 @@ Requests run sequentially, six per ticket followed by two batch requests. Each s
 
 Python computes statistics. The analyst interprets them and the manager receives the sanitized results, analysis and completion checks for the daily brief. Failed model calls are logged without substituting rule-based output. Dependent ticket stages are skipped and batch roles can report failures.
 
-## Optional Google Sheets export
+## Inputs and outputs
+
+A full run reads ten fictional examples from `data/tickets.json` and guidance from `knowledge-base/approved/guidance.json`. IDs restart at CG-000001 per batch. Only use fictional examples. The simulation flag is a label, and redaction covers selected email, phone, ID and secret patterns only.
+
+Only Intake and Privacy Review handle raw ticket text. Later roles use the sanitized copy and the ticket ID. Unknown topics receive a clarification request. If one stage fails, the workflow skips dependent steps.
+
+Each successful run replaces four files in `output/`.
+
+- `activity_log.csv` records UTC timestamps, employee IDs, tasks and outcomes. The task column includes mode, model when applicable and elapsed seconds.
+- `processed_tickets.json` contains sanitized tickets, decisions, drafts and stage statuses.
+- `statistics.json` contains counts, unresolved IDs, owners and completion checks.
+- `daily_report.txt` summarizes the current batch for the UTC date.
+
+The program exits with a nonzero status if employee checks fail. Tests use temporary output folders. Approval leaves a case open until a simulated resolution is recorded in a future phase.
+
+## Google Sheets export
 
 The project environment uses `google-auth`, `requests` and `gspread`. Use the same Application Default Credentials with service account impersonation as `test_google_sheets.py`. Enable the Sheets API and give the impersonated account editor access. The exporter requests `https://www.googleapis.com/auth/spreadsheets`. Keep credentials outside the repository.
 
 Set the URL in the PowerShell session using the placeholder in [.env.example](.env.example). Python reads the process environment directly. It does not load a .env file automatically.
 
-```powershell
+```
 $env:GOOGLE_SHEET_URL = "https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit"
 python google_sheets.py --dry-run
 ```
 
 The dry run validates and counts unique local CSV rows offline. It cannot determine which records already exist remotely. The **Activity Log** tab must have exactly this first row in A1 through D1.
 
-```text
+```
 Timestamp,Agent Name,Task Performed,Output Status
 ```
 
 Both commands below **write to Google Sheets**. Choose the first to sync the last verified successful CSV without running Ollama. The second runs a new batch and syncs only if all required stages and the Project Manager succeed.
 
-```powershell
+```
 python google_sheets.py --sync
 python main.py --mode ollama --limit 10 --sync-sheets
 ```
@@ -88,6 +123,15 @@ The dashboard counts logged operations across all synced batches. Each customer 
 
 The formatter selects formula separators from the spreadsheet locale. Open-ended formulas feed the role table, horizontal bar chart and status doughnut automatically after sync. Role names come from `agency.json`. Reapply after role or spreadsheet locale changes. The formatter refreshes its own rules and charts while leaving activity cell values intact.
 
+## Daily email report
+
+The local `daily_report.txt` describes one batch. The spreadsheet’s Apps Script builds the email from **Activity Log** rows for the current date in `Europe/Riga`. Multiple runs on the same day can produce more than 62 entries. An approval means the draft passed review, not that the customer’s case was resolved.
+
+1. Open **Extensions → Apps Script** in the spreadsheet. If restoring the project, copy the report script into `Code.gs`. The bound script is managed separately from the Python launcher.
+2. Run `previewDailyReport()` and check the execution log. This reads the sheet without sending mail.
+3. Under **Triggers**, check for an existing trigger for `sendDailyReport`. If missing, create a daily time-driven trigger for a time after the Windows run and authorize it with the account that should receive the report.
+4. The email goes to the account running the trigger. It includes active employees, completed, failed and other operations, the completion rate and a dashboard link. Running `sendDailyReport()` manually sends an additional email.
+
 ## Windows daily simulation
 
 The launcher replays the same ten fictional tickets. Reports and synced activity rows label the scheduled simulation. Counts measure repeated operations, never new customers. The launcher sends no email. Existing Apps Script triggers run independently.
@@ -101,8 +145,8 @@ The launcher replays the same ten fictional tickets. Reports and synced activity
 
 ### Optional Windows Task Scheduler setup
 
-1. Open Task Scheduler and choose **Create Task**. Name it **CyberGuard Daily Simulation**. Select the same Windows account used above. Use **Run only when user is logged on** for desktop Ollama. No CMD window needs to stay open. For logged-out operation, first ensure Ollama and ADC are available in that account's background session.
-2. Under **Triggers**, add a daily time when the computer is awake and Ollama is available.
+1. Open Task Scheduler and choose **Create Task**. Name it **CyberGuard Agency - Daily Automation**. Select the same Windows account used above. Use **Run only when user is logged on** for desktop Ollama. No CMD window needs to stay open. For logged-out operation, first ensure Ollama and ADC are available in that account's background session.
+2. Under **Triggers**, set a daily start time (19:00 in this installation). Ensure the PC is available and Ollama is running.
 3. Under **Actions**, select **Start a program**. Use `cmd.exe` with arguments `/d /c run_daily.bat`. In **Start in**, enter the full project folder path without quotes. The batch file resolves all project files relative to itself.
 4. Under **Settings**, choose **Do not start a new instance** if already running. Leave automatic retries off to avoid replaying a batch after a sync failure. Windows CLI runs also share an OS file lock.
 
@@ -112,37 +156,18 @@ To pause future runs, select the task in **Task Scheduler Library** and choose *
 
 Check the latest log and Task Scheduler's Last Run Result. Codes below are decimal.
 
-| Code | Action |
-|---|---|
-| 0 | Simulation and sync completed. |
-| 10 | Check the project folder, log write access and virtual environment. A missing interpreter is recorded in `logs/startup.log`. |
-| 11 | Check the URL in the task account's environment or project `.env`. |
-| 12 | Start Ollama and check its local service on port 11434. |
-| 13 | Check that the task account can see `qwen3:8b` in the local model list. |
-| 14 | Wait for the active workflow. The lock file can remain after exit. |
-| 15 | Check the failed batch diagnostics, output permissions and disk space. |
-| 16 | Check ADC, editor access, worksheet headers and connectivity. Retry only the standalone sync. |
-| 17 | Free GPU or system memory before starting again. Check other GPU workloads and restart local Ollama if necessary. |
-| 18 | Check Ollama server logs for HTTP or model server errors. |
-| 19 | Check the loopback connection and local server availability. |
-| 20 | Check model load time and GPU pressure after a timeout. |
-| 21 | Check the inference response format and local model configuration. |
-
-## Workflow
-
-The manager supervises the seven roles in table order. Only Intake and Privacy Review handle raw simulated text. Keep the ticket ID through every handoff. Each specialist reports sanitized status and blockers to the manager. Quality approval ends drafting. Analytics tracks unresolved cases separately. Daily reports are prepared manually on request.
-
-## Inputs and outputs
-
-Each run reads ten fictional examples from `data/tickets.json` and guidance from `knowledge-base/approved/guidance.json`. IDs restart at CG-000001 per batch. Only use fictional examples. The simulation flag is a label, and redaction covers selected email, phone, ID and secret patterns only.
-
-Intake assigns an ID. Privacy removes raw text after producing a sanitized copy. Triage assigns topic, category and urgency. Research retrieves the matching article. Writing produces a draft and Review checks its text against the article and privacy patterns. Unknown topics receive a clarification request. Failed stages block dependent steps. The analyst summarizes all cases and the manager checks the six per-ticket stages plus the batch analysis.
-
-Each successful run replaces four files in `output/`.
-
-- `activity_log.csv` records UTC timestamps, employee IDs, tasks and outcomes. The task column includes mode, model when applicable and elapsed seconds.
-- `processed_tickets.json` contains sanitized tickets, decisions, drafts and stage statuses.
-- `statistics.json` contains counts, unresolved IDs, owners and completion checks.
-- `daily_report.txt` summarizes the current batch for the UTC date.
-
-The program exits with a nonzero status if employee checks fail. Tests use temporary output folders. Approval leaves a case open until a simulated resolution is recorded in a future phase.
+| **Code** | **Action**                                                                                                                   |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 0        | Simulation and sync completed.                                                                                               |
+| 10       | Check the project folder, log write access and virtual environment. A missing interpreter is recorded in `logs/startup.log`. |
+| 11       | Check the URL in the task account's environment or project `.env`.                                                           |
+| 12       | Start Ollama and check its local service on port 11434.                                                                      |
+| 13       | Check that the task account can see `qwen3:8b` in the local model list.                                                      |
+| 14       | Wait for the active workflow. The lock file can remain after exit.                                                           |
+| 15       | Check the failed batch diagnostics, output permissions and disk space.                                                       |
+| 16       | Check ADC, editor access, worksheet headers and connectivity. Retry only the standalone sync.                                |
+| 17       | Free GPU or system memory before starting again. Check other GPU workloads and restart local Ollama if necessary.            |
+| 18       | Check Ollama server logs for HTTP or model server errors.                                                                    |
+| 19       | Check the loopback connection and local server availability.                                                                 |
+| 20       | Check model load time and GPU pressure after a timeout.                                                                      |
+| 21       | Check the inference response format and local model configuration.                                                           |
